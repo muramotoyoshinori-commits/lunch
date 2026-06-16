@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>チーム分け抽選</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: #f5f5f3;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 560px; margin: 0 auto; }
+  h1 {
+    font-size: 20px;
+    font-weight: 500;
+    margin-bottom: 1.5rem;
+    color: #1a1a1a;
+  }
+  .section {
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #999;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .count-label { font-size: 13px; color: #777; }
+  .btn-group { display: flex; gap: 6px; }
+  .btn-sm {
+    font-size: 12px;
+    padding: 4px 12px;
+    border: 0.5px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    color: #444;
+    transition: background .15s;
+  }
+  .btn-sm:hover { background: #f5f5f3; }
+  .member-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .member-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .15s, background .15s;
+    background: #fafafa;
+  }
+  .member-label.active {
+    border-color: #aaa;
+    background: #fff;
+  }
+  .member-label input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    accent-color: #333;
+    flex-shrink: 0;
+  }
+  .member-name {
+    font-size: 14px;
+    color: #bbb;
+    transition: color .15s;
+  }
+  .member-label.active .member-name { color: #1a1a1a; }
+
+  .team-btn-group { display: flex; gap: 8px; }
+  .team-btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    background: #fafafa;
+    cursor: pointer;
+    color: #888;
+    transition: all .15s;
+  }
+  .team-btn.selected {
+    background: #1a1a1a;
+    border-color: #1a1a1a;
+    color: #fff;
+  }
+  .team-btn:hover:not(.selected) { background: #f0f0ee; }
+
+  .run-btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    border: none;
+    border-radius: 10px;
+    background: #1a1a1a;
+    color: #fff;
+    cursor: pointer;
+    letter-spacing: .02em;
+    transition: opacity .15s, transform .1s;
+  }
+  .run-btn:hover { opacity: .85; }
+  .run-btn:active { transform: scale(.98); }
+
+  .result-grid {
+    display: grid;
+    gap: 8px;
+  }
+  .team-card {
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 10px;
+    padding: 1rem;
+  }
+  .team-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: #999;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .team-member {
+    font-size: 14px;
+    color: #1a1a1a;
+    padding: 3px 0;
+    border-bottom: 0.5px solid #f0f0ee;
+  }
+  .team-member:last-child { border-bottom: none; }
+  .error-msg {
+    font-size: 13px;
+    color: #999;
+    text-align: center;
+    padding: 1rem 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>チーム分け抽選</h1>
+
+  <div class="section">
+    <div class="top-bar">
+      <span class="count-label" id="checkedCount">14人選択中</span>
+      <div class="btn-group">
+        <button class="btn-sm" onclick="toggleAll(true)">全員</button>
+        <button class="btn-sm" onclick="toggleAll(false)">全解除</button>
+      </div>
+    </div>
+    <div class="member-grid" id="memberList"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">チーム数</div>
+    <div class="team-btn-group">
+      <button class="team-btn" id="btn2" onclick="setTeams(2)">2チーム</button>
+      <button class="team-btn" id="btn3" onclick="setTeams(3)">3チーム</button>
+      <button class="team-btn" id="btn4" onclick="setTeams(4)">4チーム</button>
+    </div>
+  </div>
+
+  <button class="run-btn" onclick="divideTeams()">ランダムで分ける</button>
+
+  <div id="result" style="margin-top: 1rem;"></div>
+</div>
+
+<script>
+const members = ["藤田","木村","前平","鈴木","佐藤","南","神谷","矢田","村本","藤牧","中嶋","林","田中","坂下"];
+const checked = new Set(members);
+let teamCount = 2;
+
+function renderMembers() {
+  const el = document.getElementById('memberList');
+  el.innerHTML = members.map(n => {
+    const on = checked.has(n);
+    return `<label class="member-label${on?' active':''}" onclick="toggle('${n}')">
+      <input type="checkbox" ${on?'checked':''} onclick="event.stopPropagation();toggle('${n}')" />
+      <span class="member-name">${n}</span>
+    </label>`;
+  }).join('');
+  document.getElementById('checkedCount').textContent = checked.size + '人選択中';
+}
+
+function toggle(name) {
+  checked.has(name) ? checked.delete(name) : checked.add(name);
+  renderMembers();
+}
+
+function toggleAll(val) {
+  members.forEach(n => val ? checked.add(n) : checked.delete(n));
+  renderMembers();
+}
+
+function setTeams(k) {
+  teamCount = k;
+  [2,3,4].forEach(n => {
+    document.getElementById('btn'+n).className = 'team-btn' + (n===k?' selected':'');
+  });
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function divideTeams() {
+  const k = teamCount;
+  const active = members.filter(n => checked.has(n));
+  const result = document.getElementById('result');
+  if (active.length < k) {
+    result.innerHTML = `<p class="error-msg">チェックされた人が${k}人未満です。</p>`;
+    return;
+  }
+  const shuffled = shuffle(active);
+  const teams = Array.from({length: k}, () => []);
+  shuffled.forEach((n, i) => teams[i % k].push(n));
+
+  const cols = k === 2 ? '1fr 1fr' : k === 3 ? '1fr 1fr 1fr' : '1fr 1fr';
+  result.innerHTML = `<div class="result-grid" style="grid-template-columns:${cols};">
+    ${teams.map((t, i) => `
+      <div class="team-card">
+        <div class="team-title">チーム ${i+1} &nbsp;${t.length}人</div>
+        ${t.map(n => `<div class="team-member">${n}</div>`).join('')}
+      </div>
+    `).join('')}
+  </div>`;
+}
+
+renderMembers();
+setTeams(2);
+</script>
+</body>
+</html>
